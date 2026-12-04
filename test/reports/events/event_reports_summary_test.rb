@@ -202,4 +202,19 @@ class EventReportsSummaryTest < SeatsioTestClient
     assert_equal(2, report['channelKey1']['byStatus']['free'])
     assert_equal(2, report['channelKey1']['byAvailability']['available'])
   end
+
+  def test_summary_by_price_modifier
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle', 'A-2' => 'aisle' }
+    @seatsio.events.book(event.key, ['A-1'])
+
+    report = @seatsio.event_reports.summary_by_price_modifier(event.key)
+
+    assert_equal(2, report['aisle']['count'])
+    assert_equal(1, report['aisle']['byStatus']['booked'])
+    assert_equal(1, report['aisle']['byStatus']['free'])
+    assert_equal(230, report['NO_PRICE_MODIFIER']['count'])
+  end
 end

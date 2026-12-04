@@ -64,6 +64,18 @@ module Seatsio
       fetch_deep_summary_report('byCategoryLabel', event_key)
     end
 
+    def by_price_modifier(event_key, price_modifier_key = nil)
+      fetch_report('byPriceModifier', event_key, price_modifier_key)
+    end
+
+    def summary_by_price_modifier(event_key)
+      fetch_summary_report('byPriceModifier', event_key)
+    end
+
+    def deep_summary_by_price_modifier(event_key)
+      fetch_deep_summary_report('byPriceModifier', event_key)
+    end
+
     def by_section(event_key, section = nil)
       fetch_report('bySection', event_key, section)
     end

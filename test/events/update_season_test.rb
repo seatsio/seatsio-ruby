@@ -66,4 +66,45 @@ class UpdateSeasonTest < SeatsioTestClient
     retrieved_season = @seatsio.seasons.retrieve key: season.key
     assert_false(retrieved_season.for_sale_propagated)
   end
+
+  def test_update_price_modifiers
+    chart_key = create_test_chart
+    season = @seatsio.seasons.create chart_key: chart_key,
+                                     price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                     object_price_modifiers: { 'A-1' => 'aisle' }
+
+    @seatsio.seasons.update key: season.key,
+                            price_modifiers: [Seatsio::PriceModifier.new('gold', 'Gold', '#FFD700')],
+                            object_price_modifiers: { 'A-2' => 'gold' }
+
+    retrieved_season = @seatsio.seasons.retrieve key: season.key
+    assert_equal([Seatsio::PriceModifier.new('gold', 'Gold', '#FFD700')], retrieved_season.price_modifiers)
+    assert_equal({ 'A-2' => 'gold' }, retrieved_season.object_price_modifiers)
+  end
+
+  def test_event_in_season_inherits_and_overrides_price_modifiers
+    chart_key = create_test_chart
+    season = @seatsio.seasons.create chart_key: chart_key, event_keys: ['event1'],
+                                     price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                     object_price_modifiers: { 'A-1' => 'aisle', 'A-2' => 'aisle' }
+
+    @seatsio.events.update key: 'event1', object_price_modifiers: { 'A-2' => 'NO_PRICE_MODIFIER' }
+
+    event = @seatsio.events.retrieve key: 'event1'
+    assert_equal([Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')], event.price_modifiers)
+    assert_equal({ 'A-1' => 'aisle', 'A-2' => 'NO_PRICE_MODIFIER' }, event.object_price_modifiers)
+    assert_equal({ 'A-2' => 'NO_PRICE_MODIFIER' }, event.own_object_price_modifiers)
+  end
+
+  def test_remove_object_price_modifiers
+    chart_key = create_test_chart
+    season = @seatsio.seasons.create chart_key: chart_key,
+                                     price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                     object_price_modifiers: { 'A-1' => 'aisle' }
+
+    @seatsio.seasons.update key: season.key, object_price_modifiers: {}
+
+    retrieved_season = @seatsio.seasons.retrieve key: season.key
+    assert_nil(retrieved_season.object_price_modifiers)
+  end
 end

@@ -150,4 +150,18 @@ class CreateEventsTest < SeatsioTestClient
     assert_equal(for_sale_config_2, events[1].for_sale_config)
   end
 
+  def test_price_modifiers_can_be_passed_in
+    chart_key = create_test_chart
+    event_creation_params = [
+      {
+        :price_modifiers => [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+        :object_price_modifiers => { 'A-1' => 'aisle' }
+      }
+    ]
+
+    events = @seatsio.events.create_multiple(key: chart_key, event_creation_params: event_creation_params)
+
+    assert_equal([Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')], events[0].price_modifiers)
+    assert_equal({ 'A-1' => 'aisle' }, events[0].object_price_modifiers)
+  end
 end

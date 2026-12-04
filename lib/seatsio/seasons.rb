@@ -15,14 +15,14 @@ module Seatsio
 
     def create(chart_key:, key: nil, name: nil, number_of_events: nil, event_keys: nil,
                table_booking_config: nil, object_categories: nil, categories: nil, channels: nil,
-               for_sale_config: nil, for_sale_propagated: nil)
-      request = build_create_season_request(chart_key, key, name, number_of_events, event_keys, table_booking_config, object_categories, categories, channels, for_sale_config, for_sale_propagated)
+               for_sale_config: nil, for_sale_propagated: nil, price_modifiers: nil, object_price_modifiers: nil)
+      request = build_create_season_request(chart_key, key, name, number_of_events, event_keys, table_booking_config, object_categories, categories, channels, for_sale_config, for_sale_propagated, price_modifiers, object_price_modifiers)
       response = @http_client.post('seasons', request)
       Season.new(response)
     end
 
-    def update(key:, event_key: nil, name: nil, table_booking_config: nil, object_categories: nil, categories: nil, for_sale_propagated: nil)
-      payload = build_update_season_request(event_key, name, table_booking_config, object_categories, categories, for_sale_propagated)
+    def update(key:, event_key: nil, name: nil, table_booking_config: nil, object_categories: nil, categories: nil, for_sale_propagated: nil, price_modifiers: nil, object_price_modifiers: nil)
+      payload = build_update_season_request(event_key, name, table_booking_config, object_categories, categories, for_sale_propagated, price_modifiers, object_price_modifiers)
       @http_client.post("events/#{key}", payload)
     end
 
@@ -61,7 +61,7 @@ module Seatsio
 
     private
 
-    def build_create_season_request(chart_key, key, name, number_of_events, event_keys, table_booking_config, object_categories, categories, channels, for_sale_config, for_sale_propagated)
+    def build_create_season_request(chart_key, key, name, number_of_events, event_keys, table_booking_config, object_categories, categories, channels, for_sale_config, for_sale_propagated, price_modifiers, object_price_modifiers)
       request = {}
       request['chartKey'] = chart_key if chart_key
       request['key'] = key if key
@@ -74,10 +74,12 @@ module Seatsio
       request['channels'] = ChannelsClient::channels_to_request(channels) if channels != nil
       request['forSaleConfig'] = EventsClient::for_sale_config_to_request(for_sale_config) if for_sale_config != nil
       request['forSalePropagated'] = for_sale_propagated if for_sale_propagated != nil
+      request['priceModifiers'] = EventsClient::price_modifiers_to_request(price_modifiers) if price_modifiers != nil
+      request['objectPriceModifiers'] = object_price_modifiers if object_price_modifiers != nil
       request
     end
 
-    def build_update_season_request(key, name, table_booking_config, object_categories, categories, for_sale_propagated)
+    def build_update_season_request(key, name, table_booking_config, object_categories, categories, for_sale_propagated, price_modifiers, object_price_modifiers)
       request = {}
       request['eventKey'] = key if key
       request['name'] = name if name
@@ -85,6 +87,8 @@ module Seatsio
       request["objectCategories"] = object_categories if object_categories != nil
       request["categories"] = EventsClient::categories_to_request(categories) if categories != nil
       request['forSalePropagated'] = for_sale_propagated if for_sale_propagated != nil
+      request['priceModifiers'] = EventsClient::price_modifiers_to_request(price_modifiers) if price_modifiers != nil
+      request['objectPriceModifiers'] = object_price_modifiers if object_price_modifiers != nil
       request
     end
   end
