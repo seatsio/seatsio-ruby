@@ -121,4 +121,16 @@ class UpdateSeasonTest < SeatsioTestClient
     assert_equal([Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')], retrieved_season.price_modifiers)
     assert_equal({ 'A-1' => 'aisle' }, retrieved_season.object_price_modifiers)
   end
+
+  def test_remove_object_price_modifiers_with_nil
+    chart_key = create_test_chart
+    season = @seatsio.seasons.create chart_key: chart_key,
+                                     price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                     object_price_modifiers: { 'A-1' => 'aisle' }
+
+    @seatsio.seasons.update key: season.key, object_price_modifiers: nil
+
+    retrieved_season = @seatsio.seasons.retrieve key: season.key
+    assert_nil(retrieved_season.object_price_modifiers)
+  end
 end

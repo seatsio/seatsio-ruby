@@ -19,7 +19,7 @@ module Seatsio
     end
 
     def create(chart_key: nil, event_key: nil, name: nil, date: nil, table_booking_config: nil, object_categories: nil, categories: nil, channels: nil, for_sale_config: nil, price_modifiers: nil, object_price_modifiers: nil)
-      payload = build_event_request(chart_key, event_key, name, date, table_booking_config, object_categories, categories, channels: channels, is_in_the_past: nil, for_sale_config: for_sale_config, price_modifiers: price_modifiers, object_price_modifiers: object_price_modifiers)
+      payload = build_event_request(chart_key, event_key, name, date, table_booking_config, object_categories, categories, channels: channels, is_in_the_past: nil, for_sale_config: for_sale_config, price_modifiers: price_modifiers, object_price_modifiers: object_price_modifiers.nil? ? NOT_SET : object_price_modifiers)
       response = @http_client.post("events", payload)
       Event.new(response)
     end
@@ -30,7 +30,7 @@ module Seatsio
       Events.new(response).events
     end
 
-    def update(key:, event_key: nil, name: nil, date: nil, table_booking_config: nil, object_categories: nil, categories: nil, is_in_the_past: nil, price_modifiers: nil, object_price_modifiers: nil)
+    def update(key:, event_key: nil, name: nil, date: nil, table_booking_config: nil, object_categories: nil, categories: nil, is_in_the_past: nil, price_modifiers: nil, object_price_modifiers: NOT_SET)
       payload = build_event_request(nil, event_key, name, date, table_booking_config, object_categories, categories, channels: nil, is_in_the_past: is_in_the_past, price_modifiers: price_modifiers, object_price_modifiers: object_price_modifiers)
       @http_client.post("events/#{key}", payload)
     end
@@ -272,7 +272,7 @@ module Seatsio
       payload
     end
 
-    def build_event_request(chart_key, event_key, name, date, table_booking_config, object_categories, categories, channels: nil, is_in_the_past: nil, for_sale_config: nil, price_modifiers: nil, object_price_modifiers: nil)
+    def build_event_request(chart_key, event_key, name, date, table_booking_config, object_categories, categories, channels: nil, is_in_the_past: nil, for_sale_config: nil, price_modifiers: nil, object_price_modifiers: NOT_SET)
       result = {}
       result["chartKey"] = chart_key if chart_key
       result["eventKey"] = event_key if event_key
@@ -285,7 +285,7 @@ module Seatsio
       result["isInThePast"] = is_in_the_past if is_in_the_past != nil
       result["forSaleConfig"] = EventsClient::for_sale_config_to_request(for_sale_config) if for_sale_config != nil
       result["priceModifiers"] = EventsClient::price_modifiers_to_request(price_modifiers) if price_modifiers != nil
-      result["objectPriceModifiers"] = object_price_modifiers if object_price_modifiers != nil
+      result["objectPriceModifiers"] = object_price_modifiers unless object_price_modifiers.equal?(NOT_SET)
       result
     end
 
