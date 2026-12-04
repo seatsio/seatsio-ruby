@@ -436,6 +436,43 @@ class EventReportsTest < SeatsioTestClient
     assert_equal('listing1', report_item.resale_listing_id)
   end
 
+  def test_report_item_price_modifier
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle' }
+
+    report = @seatsio.event_reports.by_label(event.key)
+
+    assert_equal('aisle', report.items['A-1'][0].price_modifier_key)
+    assert_equal('Aisle', report.items['A-1'][0].price_modifier_name)
+    assert_nil(report.items['A-2'][0].price_modifier_key)
+    assert_nil(report.items['A-2'][0].price_modifier_name)
+  end
+
+  def test_by_price_modifier
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle', 'A-2' => 'aisle' }
+
+    report = @seatsio.event_reports.by_price_modifier(event.key)
+
+    assert_equal(2, report.items['aisle'].length)
+    assert_equal(32, report.items['NO_PRICE_MODIFIER'].length)
+  end
+
+  def test_by_specific_price_modifier
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle', 'A-2' => 'aisle' }
+
+    report = @seatsio.event_reports.by_price_modifier(event.key, 'aisle')
+
+    assert_equal(2, report.items.length)
+  end
+
   private
 
   def find_by_label(report, label)

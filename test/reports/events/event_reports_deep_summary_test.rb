@@ -126,4 +126,31 @@ class EventReportsDeepSummaryTest < SeatsioTestClient
     assert_equal(116, report['NO_CHANNEL']['byCategoryLabel']['Cat1']['count'])
     assert_equal(116, report['NO_CHANNEL']['byCategoryLabel']['Cat1']['bySection']['NO_SECTION'])
   end
+
+  def test_deep_summary_by_price_modifier
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle', 'A-2' => 'aisle' }
+    @seatsio.events.book(event.key, ['A-1'])
+
+    report = @seatsio.event_reports.deep_summary_by_price_modifier(event.key)
+
+    assert_equal(2, report['aisle']['count'])
+    assert_equal(2, report['aisle']['bySection']['NO_SECTION']['count'])
+    assert_equal(1, report['aisle']['bySection']['NO_SECTION']['byAvailability']['not_available'])
+  end
+
+  def test_deep_summary_reports_have_price_modifier_breakdown_when_price_modifiers_are_enabled
+    use_company_with_price_modifiers_enabled
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle', 'A-2' => 'aisle' }
+    @seatsio.events.book(event.key, ['A-1'])
+
+    report = @seatsio.event_reports.deep_summary_by_status(event.key)
+
+    assert_equal(1, report['booked']['byPriceModifier']['aisle']['count'])
+  end
 end

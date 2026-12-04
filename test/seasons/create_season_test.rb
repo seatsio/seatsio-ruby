@@ -112,4 +112,15 @@ class CreateSeasonTest < SeatsioTestClient
 
     assert_false(season.for_sale_propagated)
   end
+
+  def test_price_modifiers_can_be_passed_in
+    chart_key = create_test_chart
+
+    season = @seatsio.seasons.create chart_key: chart_key,
+                                     price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                     object_price_modifiers: { 'A-1' => 'aisle' }
+
+    assert_equal([Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')], season.price_modifiers)
+    assert_equal({ 'A-1' => 'aisle' }, season.object_price_modifiers)
+  end
 end

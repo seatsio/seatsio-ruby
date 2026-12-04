@@ -245,4 +245,39 @@ class ChangeBestAvailableObjectStatusTest < SeatsioTestClient
       assert_not_instance_of(Seatsio::Exception::BestAvailableObjectsNotFoundException, e)
     end
   end
+
+  def test_price_modifiers
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'B-7' => 'aisle', 'B-8' => 'aisle' }
+
+    result = @seatsio.events.change_best_available_object_status(event.key, 2, 'myStatus', price_modifiers: ['aisle'])
+
+    assert_equal(%w(B-7 B-8), result.objects)
+    assert_equal('aisle', result.object_details['B-7'].price_modifier_key)
+  end
+
+  def test_book_best_available_with_price_modifiers
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'B-7' => 'aisle' }
+
+    result = @seatsio.events.book_best_available(event.key, 1, price_modifiers: ['aisle'])
+
+    assert_equal(%w(B-7), result.objects)
+  end
+
+  def test_hold_best_available_with_price_modifiers
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'B-7' => 'aisle' }
+    hold_token = @seatsio.hold_tokens.create
+
+    result = @seatsio.events.hold_best_available(event.key, 1, hold_token.hold_token, price_modifiers: ['aisle'])
+
+    assert_equal(%w(B-7), result.objects)
+  end
 end

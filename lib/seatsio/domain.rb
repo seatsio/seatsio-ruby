@@ -2,6 +2,8 @@ require 'seatsio/util'
 
 module Seatsio
 
+  OMITTED = Object.new.freeze
+
   module_function
 
   class Chart
@@ -162,6 +164,34 @@ module Seatsio
     end
   end
 
+  class PriceModifier
+
+    attr_reader :key, :name, :color
+
+    def initialize(key, name, color = nil)
+      @key = key
+      @name = name
+      @color = color
+    end
+
+    def self.from_json(data)
+      if data
+        PriceModifier.new(data['key'], data['name'], data['color'])
+      end
+    end
+
+    def self.create_list(list = [])
+      list.map { |item| PriceModifier.from_json(item) }
+    end
+
+    def == (other)
+      other.is_a?(PriceModifier) &&
+        key == other.key &&
+        name == other.name &&
+        color == other.color
+    end
+  end
+
   class TableBookingConfig
 
     attr_reader :mode, :tables
@@ -229,7 +259,8 @@ module Seatsio
                   :table_booking_config, :for_sale_config, :created_on, :updated_on, :channels,
                   :is_top_level_season, :is_partial_season,
                   :is_event_in_season, :top_level_season_key,
-                  :object_categories, :categories, :is_in_the_past, :partial_season_keys_for_event
+                  :object_categories, :categories, :is_in_the_past, :partial_season_keys_for_event,
+                  :price_modifiers, :object_price_modifiers, :own_object_price_modifiers
 
     def initialize(data)
       @id = data['id']
@@ -251,6 +282,9 @@ module Seatsio
       @top_level_season_key = data['topLevelSeasonKey']
       @object_categories = data['objectCategories']
       @categories = Category.create_list(data['categories']) if data['categories']
+      @price_modifiers = PriceModifier.create_list(data['priceModifiers']) if data['priceModifiers']
+      @object_price_modifiers = data['objectPriceModifiers']
+      @own_object_price_modifiers = data['ownObjectPriceModifiers']
       @is_in_the_past = data['isInThePast']
       @partial_season_keys_for_event = data['partialSeasonKeysForEvent']
     end
@@ -485,7 +519,7 @@ module Seatsio
                 :left_neighbour, :right_neighbour, :is_available, :channel,
                 :book_as_a_whole, :distance_to_focal_point, :holds, :num_seats, :variable_occupancy,
                 :min_occupancy, :max_occupancy, :season_status_overridden_quantity, :num_not_for_sale,
-                :zone, :floor, :resale_listing_id
+                :zone, :floor, :resale_listing_id, :price_modifier_key, :price_modifier_name
 
     def initialize(data)
       @status = data['status']
@@ -534,6 +568,8 @@ module Seatsio
       @zone = data['zone']
       @floor = data['floor']
       @resale_listing_id = data['resaleListingId']
+      @price_modifier_key = data['priceModifierKey']
+      @price_modifier_name = data['priceModifierName']
     end
   end
 
