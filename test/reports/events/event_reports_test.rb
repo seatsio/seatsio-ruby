@@ -436,12 +436,6 @@ class EventReportsTest < SeatsioTestClient
     assert_equal('listing1', report_item.resale_listing_id)
   end
 
-  private
-
-  def find_by_label(report, label)
-    report.items.values.flatten.find { |item| item.label == label }
-  end
-
   def test_report_item_price_modifier
     chart_key = create_test_chart
     event = @seatsio.events.create chart_key: chart_key,
@@ -477,5 +471,11 @@ class EventReportsTest < SeatsioTestClient
     report = @seatsio.event_reports.by_price_modifier(event.key, 'aisle')
 
     assert_equal(2, report.items.length)
+  end
+
+  private
+
+  def find_by_label(report, label)
+    report.items.values.flatten.find { |item| item.label == label }
   end
 end
