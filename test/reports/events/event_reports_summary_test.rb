@@ -217,4 +217,28 @@ class EventReportsSummaryTest < SeatsioTestClient
     assert_equal(1, report['aisle']['byStatus']['free'])
     assert_equal(230, report['NO_PRICE_MODIFIER']['count'])
   end
+
+  def test_summary_reports_have_price_modifier_breakdown_when_price_modifiers_are_enabled
+    use_company_with_price_modifiers_enabled
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle', 'A-2' => 'aisle' }
+    @seatsio.events.book(event.key, ['A-1'])
+
+    report = @seatsio.event_reports.summary_by_status(event.key)
+
+    assert_equal(1, report['booked']['byPriceModifier']['aisle'])
+    assert_equal(1, report['free']['byPriceModifier']['aisle'])
+    assert_equal(230, report['free']['byPriceModifier']['NO_PRICE_MODIFIER'])
+  end
+
+  def test_summary_reports_have_no_price_modifier_breakdown_when_price_modifiers_are_disabled
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key
+
+    report = @seatsio.event_reports.summary_by_status(event.key)
+
+    assert_nil(report['free']['byPriceModifier'])
+  end
 end

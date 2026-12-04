@@ -9,6 +9,12 @@ class SeatsioTestClient < Minitest::Test
     @seatsio = test_client(@user['secretKey'], nil)
   end
 
+  def use_company_with_price_modifiers_enabled
+    company = create_test_user({ priceModifiersEnabled: true })
+    @user = company['admin']
+    @seatsio = test_client(@user['secretKey'], nil)
+  end
+
   def random_email
     "#{SecureRandom.hex 20}@mailinator.com"
   end
