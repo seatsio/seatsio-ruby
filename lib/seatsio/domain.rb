@@ -2,8 +2,7 @@ require 'seatsio/util'
 
 module Seatsio
 
-  # Default of update parameters for which an explicit nil means "remove", so leaving them out can be told apart
-  NOT_SET = Object.new.freeze
+  OMITTED = Object.new.freeze
 
   module_function
 

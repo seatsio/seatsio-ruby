@@ -21,7 +21,7 @@ module Seatsio
       Season.new(response)
     end
 
-    def update(key:, event_key: nil, name: nil, table_booking_config: nil, object_categories: nil, categories: nil, for_sale_propagated: nil, price_modifiers: nil, object_price_modifiers: NOT_SET)
+    def update(key:, event_key: nil, name: nil, table_booking_config: nil, object_categories: nil, categories: nil, for_sale_propagated: nil, price_modifiers: nil, object_price_modifiers: OMITTED)
       payload = build_update_season_request(event_key, name, table_booking_config, object_categories, categories, for_sale_propagated, price_modifiers, object_price_modifiers)
       @http_client.post("events/#{key}", payload)
     end
@@ -88,7 +88,7 @@ module Seatsio
       request["categories"] = EventsClient::categories_to_request(categories) if categories != nil
       request['forSalePropagated'] = for_sale_propagated if for_sale_propagated != nil
       request['priceModifiers'] = EventsClient::price_modifiers_to_request(price_modifiers) if price_modifiers != nil
-      request['objectPriceModifiers'] = object_price_modifiers unless object_price_modifiers.equal?(NOT_SET)
+      request['objectPriceModifiers'] = object_price_modifiers unless object_price_modifiers.equal?(OMITTED)
       request
     end
   end
