@@ -35,6 +35,14 @@ module Seatsio
       @http_client.post("events/#{key}", payload)
     end
 
+    def remove_price_modifiers(key:)
+      update(key: key, price_modifiers: [], object_price_modifiers: {})
+    end
+
+    def remove_object_price_modifiers(key:)
+      update(key: key, object_price_modifiers: {})
+    end
+
     def override_season_object_status(key:, objects:, season: nil)
       request = {}
       request[:objects] = objects
