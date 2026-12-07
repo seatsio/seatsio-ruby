@@ -80,9 +80,10 @@ class CreateSeasonTest < SeatsioTestClient
     chart_key = create_test_chart
     for_sale_config = Seatsio::ForSaleConfig.new(false, ["A-1"], {"GA1" => 3}, ["Cat1"])
 
-    season = @seatsio.seasons.create chart_key: chart_key, for_sale_config: for_sale_config
+    season = @seatsio.seasons.create chart_key: chart_key, for_sale_config: for_sale_config, event_keys: ['event1']
 
     assert_equal(for_sale_config, season.for_sale_config)
+    assert_equal(for_sale_config, @seatsio.events.retrieve(key: 'event1').season.for_sale_config)
   end
 
   def test_object_categories_can_be_passed_in

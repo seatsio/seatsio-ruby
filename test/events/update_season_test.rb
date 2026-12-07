@@ -88,12 +88,13 @@ class UpdateSeasonTest < SeatsioTestClient
                                      price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
                                      object_price_modifiers: { 'A-1' => 'aisle', 'A-2' => 'aisle' }
 
-    @seatsio.events.update key: 'event1', object_price_modifiers: { 'A-2' => 'NO_PRICE_MODIFIER' }
+    @seatsio.events.update key: 'event1', object_price_modifiers: { 'A-2' => Seatsio::EventObjectInfo::NO_PRICE_MODIFIER }
 
     event = @seatsio.events.retrieve key: 'event1'
     assert_equal([Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')], event.price_modifiers)
-    assert_equal({ 'A-1' => 'aisle', 'A-2' => 'NO_PRICE_MODIFIER' }, event.object_price_modifiers)
-    assert_equal({ 'A-2' => 'NO_PRICE_MODIFIER' }, event.own_object_price_modifiers)
+    assert_equal({ 'A-1' => 'aisle', 'A-2' => Seatsio::EventObjectInfo::NO_PRICE_MODIFIER }, event.object_price_modifiers)
+    assert_equal({ 'A-2' => Seatsio::EventObjectInfo::NO_PRICE_MODIFIER }, event.own_object_price_modifiers)
+    assert_equal({ 'A-1' => 'aisle', 'A-2' => 'aisle' }, event.season.object_price_modifiers)
   end
 
   def test_remove_object_price_modifiers

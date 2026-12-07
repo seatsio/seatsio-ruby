@@ -260,7 +260,7 @@ module Seatsio
                   :is_top_level_season, :is_partial_season,
                   :is_event_in_season, :top_level_season_key,
                   :object_categories, :categories, :is_in_the_past, :partial_season_keys_for_event,
-                  :price_modifiers, :object_price_modifiers, :own_object_price_modifiers
+                  :price_modifiers, :object_price_modifiers, :own_object_price_modifiers, :season
 
     def initialize(data)
       @id = data['id']
@@ -285,6 +285,7 @@ module Seatsio
       @price_modifiers = PriceModifier.create_list(data['priceModifiers']) if data['priceModifiers']
       @object_price_modifiers = data['objectPriceModifiers']
       @own_object_price_modifiers = data['ownObjectPriceModifiers']
+      @season = SeasonData.new(data['season']) if data['season']
       @is_in_the_past = data['isInThePast']
       @partial_season_keys_for_event = data['partialSeasonKeysForEvent']
     end
@@ -309,6 +310,16 @@ module Seatsio
       end
 
       result
+    end
+  end
+
+  class SeasonData
+
+    attr_reader :for_sale_config, :object_price_modifiers
+
+    def initialize(data)
+      @for_sale_config = ForSaleConfig::from_json(data['forSaleConfig'])
+      @object_price_modifiers = data['objectPriceModifiers']
     end
   end
 
@@ -510,6 +521,7 @@ module Seatsio
     BOOKED = 'booked'
     HELD = 'reservedByToken'
     RESALE = 'resale'
+    NO_PRICE_MODIFIER = 'NO_PRICE_MODIFIER'
 
     attr_reader :labels, :ids, :label, :order_id, :extra_data, :capacity, :status,
                 :category_key, :entrance, :object_type, :area_type, :table_type, :hold_token, :category_label,
