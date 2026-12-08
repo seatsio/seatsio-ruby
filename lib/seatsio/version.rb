@@ -1,3 +1,3 @@
 module Seatsio
-  VERSION = "53.8.0"
+  VERSION = "53.9.0"
 end
