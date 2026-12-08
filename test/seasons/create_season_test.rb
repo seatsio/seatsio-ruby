@@ -80,9 +80,10 @@ class CreateSeasonTest < SeatsioTestClient
     chart_key = create_test_chart
     for_sale_config = Seatsio::ForSaleConfig.new(false, ["A-1"], {"GA1" => 3}, ["Cat1"])
 
-    season = @seatsio.seasons.create chart_key: chart_key, for_sale_config: for_sale_config
+    season = @seatsio.seasons.create chart_key: chart_key, for_sale_config: for_sale_config, event_keys: ['event1']
 
     assert_equal(for_sale_config, season.for_sale_config)
+    assert_equal(for_sale_config, @seatsio.events.retrieve(key: 'event1').season.for_sale_config)
   end
 
   def test_object_categories_can_be_passed_in
@@ -111,5 +112,16 @@ class CreateSeasonTest < SeatsioTestClient
     season = @seatsio.seasons.create chart_key: chart_key, for_sale_propagated: false
 
     assert_false(season.for_sale_propagated)
+  end
+
+  def test_price_modifiers_can_be_passed_in
+    chart_key = create_test_chart
+
+    season = @seatsio.seasons.create chart_key: chart_key,
+                                     price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                     object_price_modifiers: { 'A-1' => 'aisle' }
+
+    assert_equal([Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')], season.price_modifiers)
+    assert_equal({ 'A-1' => 'aisle' }, season.object_price_modifiers)
   end
 end

@@ -95,4 +95,98 @@ class UpdateEventTest < SeatsioTestClient
     retrieved_event = @seatsio.events.retrieve key: "event1"
     assert_true(retrieved_event.is_in_the_past)
   end
+
+  def test_update_price_modifiers
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle' }
+
+    @seatsio.events.update key: event.key,
+                           price_modifiers: [Seatsio::PriceModifier.new('gold', 'Gold', '#FFD700')],
+                           object_price_modifiers: { 'A-2' => 'gold' }
+
+    retrieved_event = @seatsio.events.retrieve key: event.key
+    assert_equal([Seatsio::PriceModifier.new('gold', 'Gold', '#FFD700')], retrieved_event.price_modifiers)
+    assert_equal({ 'A-2' => 'gold' }, retrieved_event.object_price_modifiers)
+  end
+
+  def test_remove_object_price_modifiers
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle' }
+
+    @seatsio.events.remove_object_price_modifiers key: event.key
+
+    retrieved_event = @seatsio.events.retrieve key: event.key
+    assert_nil(retrieved_event.object_price_modifiers)
+    assert_equal([Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')], retrieved_event.price_modifiers)
+  end
+
+  def test_remove_price_modifiers
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle' }
+
+    @seatsio.events.remove_price_modifiers key: event.key
+
+    retrieved_event = @seatsio.events.retrieve key: event.key
+    assert_empty(retrieved_event.price_modifiers || [])
+    assert_nil(retrieved_event.object_price_modifiers)
+  end
+
+  def test_remove_price_modifiers_of_event_in_season_keeps_the_seasons_price_modifiers
+    chart_key = create_test_chart
+    @seatsio.seasons.create chart_key: chart_key, event_keys: ['event1'],
+                            price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                            object_price_modifiers: { 'A-1' => 'aisle' }
+    @seatsio.events.update key: 'event1', object_price_modifiers: { 'A-1' => Seatsio::EventObjectInfo::NO_PRICE_MODIFIER }
+
+    @seatsio.events.remove_price_modifiers key: 'event1'
+
+    retrieved_event = @seatsio.events.retrieve key: 'event1'
+    assert_equal([Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')], retrieved_event.price_modifiers)
+    assert_equal({ 'A-1' => 'aisle' }, retrieved_event.object_price_modifiers)
+    assert_nil(retrieved_event.own_object_price_modifiers)
+  end
+
+  def test_empty_object_price_modifiers_removes_them
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle' }
+
+    @seatsio.events.update key: event.key, object_price_modifiers: {}
+
+    retrieved_event = @seatsio.events.retrieve key: event.key
+    assert_nil(retrieved_event.object_price_modifiers)
+    assert_equal([Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')], retrieved_event.price_modifiers)
+  end
+
+  def test_omitted_price_modifiers_are_kept
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle' }
+
+    @seatsio.events.update key: event.key, name: 'another name'
+
+    retrieved_event = @seatsio.events.retrieve key: event.key
+    assert_equal([Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')], retrieved_event.price_modifiers)
+    assert_equal({ 'A-1' => 'aisle' }, retrieved_event.object_price_modifiers)
+  end
+
+  def test_remove_object_price_modifiers_with_nil
+    chart_key = create_test_chart
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF')],
+                                   object_price_modifiers: { 'A-1' => 'aisle' }
+
+    @seatsio.events.update key: event.key, object_price_modifiers: nil
+
+    retrieved_event = @seatsio.events.retrieve key: event.key
+    assert_nil(retrieved_event.object_price_modifiers)
+  end
 end

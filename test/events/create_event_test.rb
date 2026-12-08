@@ -102,4 +102,28 @@ class CreateEventTest < SeatsioTestClient
 
     assert_equal(for_sale_config, event.for_sale_config)
   end
+
+  def test_price_modifiers
+    chart_key = create_test_chart
+
+    event = @seatsio.events.create chart_key: chart_key,
+                                   price_modifiers: [Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF'), Seatsio::PriceModifier.new('gold', 'Gold')],
+                                   object_price_modifiers: { 'A-1' => 'aisle', 'A-2' => 'gold' }
+
+    assert_equal(2, event.price_modifiers.size)
+    assert_equal(Seatsio::PriceModifier.new('aisle', 'Aisle', '#00AAFF'), event.price_modifiers[0])
+    assert_equal('gold', event.price_modifiers[1].key)
+    assert_equal('Gold', event.price_modifiers[1].name)
+    assert_not_nil(event.price_modifiers[1].color)
+    assert_equal({ 'A-1' => 'aisle', 'A-2' => 'gold' }, event.object_price_modifiers)
+    assert_equal({ 'A-1' => 'aisle', 'A-2' => 'gold' }, event.own_object_price_modifiers)
+  end
+
+  def test_no_price_modifiers
+    chart_key = create_test_chart
+
+    event = @seatsio.events.create chart_key: chart_key
+
+    assert_equal([], event.price_modifiers)
+  end
 end

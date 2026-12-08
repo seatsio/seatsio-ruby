@@ -18,8 +18,8 @@ module Seatsio
       @channels = ChannelsClient.new(@http_client)
     end
 
-    def create(chart_key: nil, event_key: nil, name: nil, date: nil, table_booking_config: nil, object_categories: nil, categories: nil, channels: nil, for_sale_config: nil)
-      payload = build_event_request(chart_key, event_key, name, date, table_booking_config, object_categories, categories, channels: channels, is_in_the_past: nil, for_sale_config: for_sale_config)
+    def create(chart_key: nil, event_key: nil, name: nil, date: nil, table_booking_config: nil, object_categories: nil, categories: nil, channels: nil, for_sale_config: nil, price_modifiers: nil, object_price_modifiers: nil)
+      payload = build_event_request(chart_key, event_key, name, date, table_booking_config, object_categories, categories, channels: channels, is_in_the_past: nil, for_sale_config: for_sale_config, price_modifiers: price_modifiers, object_price_modifiers: object_price_modifiers.nil? ? OMITTED : object_price_modifiers)
       response = @http_client.post("events", payload)
       Event.new(response)
     end
@@ -30,9 +30,17 @@ module Seatsio
       Events.new(response).events
     end
 
-    def update(key:, event_key: nil, name: nil, date: nil, table_booking_config: nil, object_categories: nil, categories: nil, is_in_the_past: nil)
-      payload = build_event_request(nil, event_key, name, date, table_booking_config, object_categories, categories, channels: nil, is_in_the_past: is_in_the_past)
+    def update(key:, event_key: nil, name: nil, date: nil, table_booking_config: nil, object_categories: nil, categories: nil, is_in_the_past: nil, price_modifiers: nil, object_price_modifiers: OMITTED)
+      payload = build_event_request(nil, event_key, name, date, table_booking_config, object_categories, categories, channels: nil, is_in_the_past: is_in_the_past, price_modifiers: price_modifiers, object_price_modifiers: object_price_modifiers)
       @http_client.post("events/#{key}", payload)
+    end
+
+    def remove_price_modifiers(key:)
+      update(key: key, price_modifiers: [], object_price_modifiers: {})
+    end
+
+    def remove_object_price_modifiers(key:)
+      update(key: key, object_price_modifiers: {})
     end
 
     def override_season_object_status(key:, objects:, season: nil)
@@ -104,18 +112,18 @@ module Seatsio
       change_object_status(event_key_or_keys, object_or_objects, Seatsio::EventObjectInfo::HELD, hold_token: hold_token, order_id: order_id, keep_extra_data: keep_extra_data, ignore_channels: ignore_channels, channel_keys: channel_keys)
     end
 
-    def change_best_available_object_status(key, number, status, categories: nil, hold_token: nil, extra_data: nil, ticket_types: nil, order_id: nil, keep_extra_data: nil, ignore_channels: nil, channel_keys: nil, try_to_prevent_orphan_seats: nil, zone: nil, sections: nil, accessible_seats: nil)
-      request = create_change_best_available_object_status_request(number, status, categories, zone, sections, extra_data, ticket_types, hold_token, order_id, keep_extra_data, ignore_channels, channel_keys, try_to_prevent_orphan_seats, accessible_seats)
+    def change_best_available_object_status(key, number, status, categories: nil, hold_token: nil, extra_data: nil, ticket_types: nil, order_id: nil, keep_extra_data: nil, ignore_channels: nil, channel_keys: nil, try_to_prevent_orphan_seats: nil, zone: nil, sections: nil, accessible_seats: nil, price_modifiers: nil)
+      request = create_change_best_available_object_status_request(number, status, categories, zone, sections, extra_data, ticket_types, hold_token, order_id, keep_extra_data, ignore_channels, channel_keys, try_to_prevent_orphan_seats, accessible_seats, price_modifiers)
       response = @http_client.post("events/#{key}/actions/change-object-status", request)
       BestAvailableObjects.new(response)
     end
 
-    def book_best_available(key, number, categories: nil, hold_token: nil, order_id: nil, keep_extra_data: nil, extra_data: nil, ticket_types: nil, ignore_channels: nil, channel_keys: nil, try_to_prevent_orphan_seats: nil, zone: nil, sections: nil)
-      change_best_available_object_status(key, number, Seatsio::EventObjectInfo::BOOKED, categories: categories, hold_token: hold_token, order_id: order_id, keep_extra_data: keep_extra_data, extra_data: extra_data, ticket_types: ticket_types, ignore_channels: ignore_channels, channel_keys: channel_keys, try_to_prevent_orphan_seats: try_to_prevent_orphan_seats, zone: zone, sections: sections)
+    def book_best_available(key, number, categories: nil, hold_token: nil, order_id: nil, keep_extra_data: nil, extra_data: nil, ticket_types: nil, ignore_channels: nil, channel_keys: nil, try_to_prevent_orphan_seats: nil, zone: nil, sections: nil, price_modifiers: nil)
+      change_best_available_object_status(key, number, Seatsio::EventObjectInfo::BOOKED, categories: categories, hold_token: hold_token, order_id: order_id, keep_extra_data: keep_extra_data, extra_data: extra_data, ticket_types: ticket_types, ignore_channels: ignore_channels, channel_keys: channel_keys, try_to_prevent_orphan_seats: try_to_prevent_orphan_seats, zone: zone, sections: sections, price_modifiers: price_modifiers)
     end
 
-    def hold_best_available(key, number, hold_token, categories: nil, order_id: nil, keep_extra_data: nil, extra_data: nil, ticket_types: nil, ignore_channels: nil, channel_keys: nil, try_to_prevent_orphan_seats: nil, zone: nil, sections: nil)
-      change_best_available_object_status(key, number, Seatsio::EventObjectInfo::HELD, categories: categories, hold_token: hold_token, order_id: order_id, keep_extra_data: keep_extra_data, extra_data: extra_data, ticket_types: ticket_types, ignore_channels: ignore_channels, channel_keys: channel_keys, try_to_prevent_orphan_seats: try_to_prevent_orphan_seats, zone: zone, sections: sections)
+    def hold_best_available(key, number, hold_token, categories: nil, order_id: nil, keep_extra_data: nil, extra_data: nil, ticket_types: nil, ignore_channels: nil, channel_keys: nil, try_to_prevent_orphan_seats: nil, zone: nil, sections: nil, price_modifiers: nil)
+      change_best_available_object_status(key, number, Seatsio::EventObjectInfo::HELD, categories: categories, hold_token: hold_token, order_id: order_id, keep_extra_data: keep_extra_data, extra_data: extra_data, ticket_types: ticket_types, ignore_channels: ignore_channels, channel_keys: channel_keys, try_to_prevent_orphan_seats: try_to_prevent_orphan_seats, zone: zone, sections: sections, price_modifiers: price_modifiers)
     end
 
     def release(event_key_or_keys, object_or_objects, hold_token: nil, order_id: nil, keep_extra_data: nil, ignore_channels: nil, channel_keys: nil)
@@ -223,6 +231,16 @@ module Seatsio
       result
     end
 
+    def self.price_modifiers_to_request(price_modifiers)
+      price_modifiers.map do |price_modifier|
+        r = {}
+        r["key"] = price_modifier.key
+        r["name"] = price_modifier.name
+        r["color"] = price_modifier.color if price_modifier.color != nil
+        r
+      end
+    end
+
     def self.for_sale_config_to_request(for_sale_config)
       result = {}
       result["forSale"] = for_sale_config.for_sale
@@ -262,7 +280,7 @@ module Seatsio
       payload
     end
 
-    def build_event_request(chart_key, event_key, name, date, table_booking_config, object_categories, categories, channels: nil, is_in_the_past: nil, for_sale_config: nil)
+    def build_event_request(chart_key, event_key, name, date, table_booking_config, object_categories, categories, channels: nil, is_in_the_past: nil, for_sale_config: nil, price_modifiers: nil, object_price_modifiers: OMITTED)
       result = {}
       result["chartKey"] = chart_key if chart_key
       result["eventKey"] = event_key if event_key
@@ -274,6 +292,8 @@ module Seatsio
       result["channels"] = ChannelsClient::channels_to_request(channels) if channels != nil
       result["isInThePast"] = is_in_the_past if is_in_the_past != nil
       result["forSaleConfig"] = EventsClient::for_sale_config_to_request(for_sale_config) if for_sale_config != nil
+      result["priceModifiers"] = EventsClient::price_modifiers_to_request(price_modifiers) if price_modifiers != nil
+      result["objectPriceModifiers"] = object_price_modifiers unless object_price_modifiers.equal?(OMITTED)
       result
     end
 
@@ -296,6 +316,8 @@ module Seatsio
         r["categories"] = EventsClient::categories_to_request(param[:categories]) if param[:categories] != nil
         r["channels"] = ChannelsClient::channels_to_request(param[:channels]) if param[:channels] != nil
         r["forSaleConfig"] = EventsClient::for_sale_config_to_request(param[:for_sale_config]) if param[:for_sale_config] != nil
+        r["priceModifiers"] = EventsClient::price_modifiers_to_request(param[:price_modifiers]) if param[:price_modifiers] != nil
+        r["objectPriceModifiers"] = param[:object_price_modifiers] if param[:object_price_modifiers] != nil
         result.push(r)
       end
       result
