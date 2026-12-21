@@ -434,11 +434,21 @@ class RetryTest < Minitest::Test
 
   def test_backoff_delays_are_jittered_within_half_and_full_exponential_delay
     6.times { @server.enqueue(respond(429)) }
+    full_delays = [0.4, 0.8, 1.6, 3.2, 6.4]
+    seed = 42
+    same_random_numbers = Random.new(seed)
+    previous_seed = srand(seed)
 
-    assert_raises(Seatsio::Exception::RateLimitExceededException) { client.get("x") }
+    begin
+      assert_raises(Seatsio::Exception::RateLimitExceededException) { client.get("x") }
+    ensure
+      srand(previous_seed)
+    end
 
-    [0.4, 0.8, 1.6, 3.2, 6.4].each_with_index do |full_delay, i|
-      assert_between(@clock.sleeps[i], full_delay / 2, full_delay)
+    assert_equal(full_delays.map { |full_delay| same_random_numbers.rand((full_delay / 2)..full_delay) }, @clock.sleeps)
+    full_delays.each_with_index do |full_delay, i|
+      assert_operator(@clock.sleeps[i], :>, full_delay / 2)
+      assert_operator(@clock.sleeps[i], :<, full_delay)
     end
   end
 
