@@ -84,7 +84,7 @@ module FakeResponses
     lambda { |conn, _request| conn.write(bytes) }
   end
 
-  def forward_to(base_url, drop_response: false)
+  def forward_to(base_url, drop_response: false, respond_with: nil)
     lambda do |conn, request|
       headers = request.headers.reject { |name, _| ["host", "content-length", "accept-encoding"].include?(name) }
       response = begin
@@ -96,7 +96,7 @@ module FakeResponses
         forwarded = {}
         forwarded["Content-Type"] = response.headers[:content_type] if response.headers[:content_type]
         forwarded["Idempotency-Key-Status"] = response.headers[:idempotency_key_status] if response.headers[:idempotency_key_status]
-        respond(response.code, response.body, forwarded).call(conn, request)
+        respond(respond_with || response.code, response.body, forwarded).call(conn, request)
       end
     end
   end

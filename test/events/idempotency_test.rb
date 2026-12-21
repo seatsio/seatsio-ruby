@@ -78,4 +78,41 @@ class IdempotencyTest < SeatsioTestClient
       end
     end
   end
+
+  def test_a_write_that_ran_but_got_a_5xx_is_retried_with_the_same_key_and_runs_once
+    use_company_with_idempotency_enabled
+    chart_key = create_test_chart
+    proxy = FakeServer.new
+    begin
+      proxy.enqueue(FakeResponses.forward_to(BASE_URL, respond_with: 500))
+      proxy.enqueue(FakeResponses.forward_to(BASE_URL))
+      client_via_proxy = Seatsio::Client.new(Seatsio::Region.new(proxy.url), @user['secretKey'])
+
+      event = client_via_proxy.events.create(chart_key: chart_key)
+
+      keys = proxy.requests.map { |request| request.header('Idempotency-Key') }
+      assert_equal(2, keys.length)
+      assert_equal(keys[0], keys[1])
+      assert_equal([event.id], @seatsio.events.list.to_a.map(&:id))
+    ensure
+      proxy.close
+    end
+  end
+
+  def test_a_write_that_ran_but_got_a_5xx_is_not_retried_when_idempotency_is_not_enabled
+    chart_key = create_test_chart
+    proxy = FakeServer.new
+    begin
+      proxy.enqueue(FakeResponses.forward_to(BASE_URL, respond_with: 500))
+      client_via_proxy = Seatsio::Client.new(Seatsio::Region.new(proxy.url), @user['secretKey'])
+
+      e = assert_raises(Seatsio::Exception::SeatsioException) { client_via_proxy.events.create(chart_key: chart_key) }
+
+      assert_true(e.outcome_is_unknown?)
+      assert_equal(1, proxy.requests.length)
+      assert_equal(1, @seatsio.events.list.to_a.length)
+    ensure
+      proxy.close
+    end
+  end
 end
