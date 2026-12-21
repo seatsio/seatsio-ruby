@@ -270,6 +270,53 @@ class RetryTest < Minitest::Test
     end
   end
 
+  { "a_failed_dns_lookup" => SocketError,
+    "an_unreachable_host" => Errno::EHOSTUNREACH,
+    "an_unreachable_network" => Errno::ENETUNREACH,
+    "an_unavailable_local_address" => Errno::EADDRNOTAVAIL }.each do |name, error_class|
+    [:get, :post].each do |method|
+      define_method("test_a_#{method}_that_failed_with_#{name}_is_retried_and_has_a_known_outcome") do
+        @server.enqueue(respond_json(200, {}))
+
+        attempts_failing_with(error_class.new) { call(client, method) }
+
+        assert_equal(1, @server.requests.length)
+        assert_equal(1, @clock.sleeps.length)
+      end
+    end
+
+    define_method("test_a_write_that_failed_with_#{name}_every_time_has_a_known_outcome") do
+      error = error_class.new
+
+      e = attempts_failing_with(error) { assert_raises(Seatsio::Exception::SeatsioException) { client(0).post("x") } }
+
+      assert_false(e.outcome_is_unknown?)
+      assert_same(error, e.cause)
+    end
+  end
+
+  def test_a_failed_dns_lookup_is_reported_as_a_failure_to_connect
+    e = attempts_failing_with(SocketError.new) { assert_raises(Seatsio::Exception::SeatsioException) { client(0).get("x") } }
+
+    assert_equal("Failed to connect to backend", e.message)
+  end
+
+  { "a_malformed_header" => -> { Net::HTTPHeaderSyntaxError.new("bad header") },
+    "a_protocol_error" => -> { Net::ProtocolError.new("bad protocol") },
+    "an_io_error" => -> { IOError.new("stream closed") },
+    "a_timeout_outside_rest_client" => -> { Timeout::Error.new("timed out") } }.each do |name, new_error|
+    define_method("test_a_write_that_failed_with_#{name}_is_not_retried_and_has_an_unknown_outcome") do
+      error = new_error.call
+
+      e = attempts_failing_with(error) { assert_raises(Seatsio::Exception::SeatsioException) { client.post("x") } }
+
+      assert_true(e.outcome_is_unknown?)
+      assert_same(error, e.cause)
+      assert_equal("Error while executing POST #{@server.url}/x: #{error.message}", e.message)
+      assert_equal([], @clock.sleeps)
+    end
+  end
+
   def test_a_write_whose_connect_timed_out_every_time_has_a_known_outcome
     attempts_failing_with(connect_timeout, connect_timeout, connect_timeout) do
       e = assert_raises(Seatsio::Exception::SeatsioException) { client.post("x") }
