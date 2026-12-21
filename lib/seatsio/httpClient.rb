@@ -92,6 +92,8 @@ module Seatsio
     MAX_RETRIES_AFTER_A_FAILURE = 2
     WRITE_METHODS = [:post, :delete]
 
+    Setback = Struct.new(:failure, :cause, :retry_after, :server_asked_to_retry_later, keyword_init: true)
+
     def self.write?(method)
       WRITE_METHODS.include?(method)
     end
@@ -106,45 +108,14 @@ module Seatsio
     end
 
     def execute
-      clock = @http_client.clock
-      started_at = clock.now
-      retry_count = 0
-      retries_after_a_failure = 0
-      waited = 0
-      outcome_is_unknown = false
+      start_retrying
       while true
         begin
           return RequestSentAtMostOnce.execute(@request_options)
         rescue StandardError => error
-          response = Attempts.response_of(error)
-          if response
-            outcome_is_unknown = Attempts.outcome_is_unknown_after(response, outcome_is_unknown)
-            failure = exception_for(response)
-            unless should_retry?(response) && !could_run_a_write_that_may_have_run_again?(response, outcome_is_unknown)
-              raise with_outcome(failure, outcome_is_unknown)
-            end
-            retry_after = Attempts.retry_after_seconds(response)
-            server_asked_to_retry_later = Attempts.server_asked_to_retry_later?(response)
-          else
-            raise unless Attempts.network_failure?(error)
-            outcome_is_unknown ||= Attempts.lost_response?(error)
-            failure = exception_for_network_failure(error)
-            raise with_outcome(failure, outcome_is_unknown) unless should_retry_network_failure?(error)
-            retry_after = 0
-            server_asked_to_retry_later = false
-          end
-          cause = error
+          setback = setback_from(error)
         end
-        if !server_asked_to_retry_later && retries_after_a_failure >= max_retries_after_a_failure
-          raise with_outcome(failure, outcome_is_unknown), cause: cause
-        end
-        delay = delay_before_retry(retry_count, retry_after, started_at, waited)
-        raise with_outcome(failure, outcome_is_unknown), cause: cause if delay.nil?
-        clock.sleep(delay)
-        raise with_outcome(failure, outcome_is_unknown), cause: cause if clock.now - started_at > RETRY_DEADLINE_SECONDS
-        waited += delay
-        retry_count += 1
-        retries_after_a_failure += 1 unless server_asked_to_retry_later
+        wait_before_retrying(setback)
       end
     end
 
@@ -175,20 +146,86 @@ module Seatsio
       !@write || Attempts.key_was_honoured?(response)
     end
 
-    def could_run_a_write_that_may_have_run_again?(response, outcome_is_unknown)
-      @write && outcome_is_unknown && Attempts.key_was_ignored?(response)
+    def could_run_a_write_that_may_have_run_again?(response)
+      @write && @outcome_is_unknown && Attempts.key_was_ignored?(response)
     end
 
     def should_retry_network_failure?(error)
       Attempts.never_sent?(error) || (!@write && !Attempts.client_timer_fired?(error))
     end
 
-    def delay_before_retry(retry_count, retry_after, started_at, waited)
-      remaining_wait = MAX_TOTAL_WAIT_SECONDS - waited
-      return nil if retry_count >= @http_client.max_retries || remaining_wait <= 0
+    def clock
+      @http_client.clock
+    end
+
+    def start_retrying
+      @started_at = clock.now
+      @retry_count = 0
+      @retries_after_a_failure = 0
+      @waited = 0
+      @outcome_is_unknown = false
+    end
+
+    def setback_from(error)
+      response = Attempts.response_of(error)
+      return setback_from_response(response, error) if response
+      raise error unless Attempts.network_failure?(error)
+      setback_from_network_failure(error)
+    end
+
+    def setback_from_response(response, error)
+      @outcome_is_unknown = Attempts.outcome_is_unknown_after(response, @outcome_is_unknown)
+      setback = Setback.new(
+        failure: exception_for(response),
+        cause: error,
+        retry_after: Attempts.retry_after_seconds(response),
+        server_asked_to_retry_later: Attempts.server_asked_to_retry_later?(response)
+      )
+      give_up(setback) unless should_retry?(response) && !could_run_a_write_that_may_have_run_again?(response)
+      setback
+    end
+
+    def setback_from_network_failure(error)
+      @outcome_is_unknown ||= Attempts.lost_response?(error)
+      setback = Setback.new(
+        failure: exception_for_network_failure(error),
+        cause: error,
+        retry_after: 0,
+        server_asked_to_retry_later: false
+      )
+      give_up(setback) unless should_retry_network_failure?(error)
+      setback
+    end
+
+    def wait_before_retrying(setback)
+      give_up(setback) if used_up_the_retries_after_a_failure?(setback)
+      delay = delay_before_retry(setback.retry_after)
+      give_up(setback) if delay.nil?
+      clock.sleep(delay)
+      give_up(setback) if past_the_retry_deadline?(clock.now)
+      @waited += delay
+      @retry_count += 1
+      @retries_after_a_failure += 1 unless setback.server_asked_to_retry_later
+    end
+
+    def give_up(setback)
+      raise with_outcome(setback.failure, @outcome_is_unknown), cause: setback.cause
+    end
+
+    def used_up_the_retries_after_a_failure?(setback)
+      !setback.server_asked_to_retry_later && @retries_after_a_failure >= max_retries_after_a_failure
+    end
+
+    def past_the_retry_deadline?(time)
+      time - @started_at > RETRY_DEADLINE_SECONDS
+    end
+
+    def delay_before_retry(retry_after)
+      remaining_wait = MAX_TOTAL_WAIT_SECONDS - @waited
+      return nil if @retry_count >= @http_client.max_retries || remaining_wait <= 0
       return nil if retry_after > MAX_RETRY_AFTER_SECONDS || retry_after > remaining_wait
-      delay = [[backoff_delay(retry_count), retry_after].max, remaining_wait].min
-      return nil if @http_client.clock.now + delay - started_at > RETRY_DEADLINE_SECONDS
+      delay = [[backoff_delay(@retry_count), retry_after].max, remaining_wait].min
+      return nil if past_the_retry_deadline?(clock.now + delay)
       delay
     end
 
