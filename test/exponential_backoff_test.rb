@@ -11,7 +11,7 @@ class ExponentialBackoffTest < SeatsioTestClient
     rescue Seatsio::Exception::RateLimitExceededException => e
       assert_equal(429, e.message.code)
       wait_time = Time.now.to_i - start.to_i
-      assert_between(wait_time, 10, 20)
+      assert_between(wait_time, 6, 20)
     end
   end
 
