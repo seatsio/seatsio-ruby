@@ -215,6 +215,8 @@ The client retries a request automatically, with the same idempotency key, when:
 
 A `POST` or `DELETE` is not retried after a lost response, or after a `5xx` without `Idempotency-Key-Status: executed` (for example, a `502` or `504` from a load balancer, or a `5xx` marked `ignored`). The write may have run, and if the server didn't honour the key, a retry would run it again. The client raises the exception at once, with `outcome_is_unknown?` returning `true`. For the same reason, once a `POST` or `DELETE` may have run, the client stops retrying it as soon as a response says `Idempotency-Key-Status: ignored`, even a `429`.
 
+One case remains in which a retried write can run twice: the server ran it and answered with a `5xx` marked `executed`, and idempotency was turned off for your company in the few seconds before the retry arrived. The client can't see that setting, so it can't rule this out.
+
 Other errors are not retried. A redirect on a `POST` or `DELETE` is not followed: it results in a `SeatsioException`.
 
 The wait between retries grows exponentially and is randomized (jitter), so that concurrent clients don't retry in lockstep. When the response has a `Retry-After` header in seconds, the client waits at least that long. If `Retry-After` is more than 30 seconds (for example, when a daily limit was reached), the client doesn't wait and raises the exception for that response right away.
