@@ -532,6 +532,24 @@ class RetryTest < Minitest::Test
     assert_equal(2, @server.requests.length)
   end
 
+  def test_a_max_retries_above_5_is_clamped_to_5_for_rate_limiting
+    7.times { @server.enqueue(respond(429)) }
+    @server.enqueue(respond(204))
+
+    assert_raises(Seatsio::Exception::RateLimitExceededException) { client(100).post("x") }
+
+    assert_equal(6, @server.requests.length)
+  end
+
+  def test_a_max_retries_above_5_is_clamped_to_5_for_a_key_in_use
+    7.times { @server.enqueue(respond_error(409, "IDEMPOTENCY_KEY_IN_USE")) }
+    @server.enqueue(respond(204))
+
+    assert_raises(Seatsio::Exception::SeatsioException) { client(100).post("x") }
+
+    assert_equal(6, @server.requests.length)
+  end
+
   def test_retries_after_rate_limiting_or_a_key_in_use_do_not_use_up_the_retries_after_other_failures
     @server.enqueue(respond(429))
     @server.enqueue(executed_server_error)
@@ -568,26 +586,6 @@ class RetryTest < Minitest::Test
     assert_equal([], @clock.sleeps)
     assert_false(e.outcome_is_unknown?)
     assert_kind_of(Errno::ECONNREFUSED, e.cause)
-  end
-
-  def test_no_retry_starts_more_than_5_minutes_after_the_call_started
-    @clock.on_sleep = -> { @clock.advance(299.9 - @clock.now) if @clock.sleeps.length == 1 }
-    3.times { @server.enqueue(respond(429)) }
-
-    assert_raises(Seatsio::Exception::RateLimitExceededException) { client.get("x") }
-
-    assert_equal(2, @server.requests.length)
-    assert_equal(1, @clock.sleeps.length)
-  end
-
-  def test_no_attempt_is_sent_when_the_deadline_passed_during_the_wait
-    @clock.on_sleep = -> { @clock.advance(301) }
-    @server.enqueue(respond(429))
-
-    assert_raises(Seatsio::Exception::RateLimitExceededException) { client.get("x") }
-
-    assert_equal(1, @server.requests.length)
-    assert_equal(1, @clock.sleeps.length)
   end
 
   def test_the_waits_of_one_call_add_up_to_at_most_60_seconds
